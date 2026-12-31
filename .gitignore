@@ -1,0 +1,25 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+extension/dist/
+worker/.wrangler/
+
+# Secrets & local env
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Alma local snapshots
+.alma-snapshots/
+.alma/
+
+# Logs
+*.log

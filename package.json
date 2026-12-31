@@ -1,0 +1,18 @@
+{
+  "name": "x-filter-for-sbbluev",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared"
+  ],
+  "scripts": {
+    "typecheck": "bun run --workspaces --if-present typecheck",
+    "test": "bun test shared/test",
+    "build": "bun run --workspaces --if-present build"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.8.3"
+  }
+}
