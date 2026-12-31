@@ -1,0 +1,17 @@
+name = "x-filter-sbbluev-worker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_REPO_OWNER = "Hentilix"
+GITHUB_REPO_NAME = "X_filter_for_SBBlueV"
+GITHUB_BRANCH = "main"
+BLOCKLIST_FILE_PATH = "data/blocklist.json"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "xfilter-votes"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[triggers]
+crons = ["*/10 * * * *"]

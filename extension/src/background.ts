@@ -289,6 +289,43 @@ chrome.runtime.onMessage.addListener(
           }
         }
 
+        case "AUTH_VERIFY_TOKEN": {
+          const base = message.workerBaseUrl.trim().replace(/\/+$/, "");
+          const token = message.token.trim();
+          if (!base || !token) {
+            return { ok: false, error: "Worker URL 和 Token 不能为空" };
+          }
+          const res = await fetch(`${base}/api/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!res.ok) {
+            return { ok: false, error: `验证失败 (HTTP ${res.status})` };
+          }
+          const data = (await res.json()) as {
+            authenticated?: boolean;
+            githubUserId?: string;
+            githubLogin?: string;
+            githubCreatedAt?: string;
+            accountWeight?: number;
+          };
+          if (!data.authenticated || !data.githubUserId || !data.githubLogin || !data.githubCreatedAt) {
+            return { ok: false, error: "Token 无效或已过期" };
+          }
+          const state = await loadExtensionState();
+          await saveSettings({ ...state.settings, workerBaseUrl: base });
+          await saveAuthSession({
+            token,
+            githubUserId: data.githubUserId,
+            githubLogin: data.githubLogin,
+            githubCreatedAt: data.githubCreatedAt,
+          });
+          return {
+            ok: true,
+            githubLogin: data.githubLogin,
+            accountWeight: data.accountWeight,
+          };
+        }
+
         case "AUTH_LOGOUT":
           await saveAuthSession(null);
           return { ok: true };

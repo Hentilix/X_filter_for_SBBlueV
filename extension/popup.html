@@ -139,6 +139,33 @@
     </section>
 
     <section class="card">
+      <h2>社区协同账号（GitHub OAuth）</h2>
+      <div class="field-col" style="margin-top: 0">
+        <label for="workerUrlInput">Worker 服务地址（上报/反票必需，仅读取公共池可留空）</label>
+        <input id="workerUrlInput" type="text" placeholder="https://x-filter-sbbluev-worker.xxx.workers.dev" />
+      </div>
+      <div id="authLoggedOutBox" style="margin-top: 8px">
+        <div class="field-row" style="margin-top: 0">
+          <button id="openGithubAuthBtn" class="btn-primary" type="button">打开 GitHub 登录</button>
+        </div>
+        <div class="field-col">
+          <label for="authTokenInput">粘贴登录页返回的 JWT Token</label>
+          <input id="authTokenInput" type="password" placeholder="eyJhbGciOi..." />
+        </div>
+        <div class="field-row">
+          <button id="saveAuthTokenBtn" class="btn-primary" type="button">验证并保存 Token</button>
+        </div>
+      </div>
+      <div id="authLoggedInBox" style="display: none; margin-top: 8px">
+        <p id="authUserText" class="meta-text"></p>
+        <div class="field-row">
+          <button id="authLogoutBtn" class="btn-remove" type="button">退出登录</button>
+        </div>
+      </div>
+      <p id="authStatusText" class="meta-text"></p>
+    </section>
+
+    <section class="card">
       <h2>本地黑白名单管理</h2>
       <div class="tabs">
         <button id="tabBlackBtn" class="tab active" type="button">本地黑名单</button>

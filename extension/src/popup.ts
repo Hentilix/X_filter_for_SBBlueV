@@ -132,6 +132,19 @@ function renderState(state: ExtensionStorageState): void {
     ? `上次 AI 扫描错误: ${state.aiScannerState.lastError}`
     : "";
 
+  // Worker & GitHub Auth section
+  byId<HTMLInputElement>("workerUrlInput").value = state.settings.workerBaseUrl;
+  const loggedOutBox = byId("authLoggedOutBox");
+  const loggedInBox = byId("authLoggedInBox");
+  if (state.auth) {
+    loggedOutBox.style.display = "none";
+    loggedInBox.style.display = "block";
+    byId("authUserText").textContent = `已登录：@${state.auth.githubLogin}（可上报 / 误杀反票）`;
+  } else {
+    loggedOutBox.style.display = "block";
+    loggedInBox.style.display = "none";
+  }
+
   renderLocalList();
 }
 
@@ -177,6 +190,7 @@ async function saveCurrentSettings(): Promise<void> {
     nativeActionOnReport: byId<HTMLSelectElement>("nativeActionSelect")
       .value as NativeActionMode,
     slowMuteQueueEnabled: byId<HTMLInputElement>("slowMuteToggle").checked,
+    workerBaseUrl: byId<HTMLInputElement>("workerUrlInput").value.trim(),
   };
   currentState.settings = nextSettings;
   await sendMessage({ type: "UPDATE_SETTINGS", settings: nextSettings });
@@ -198,6 +212,7 @@ function bindEvents(): void {
     "confidenceSelect",
     "nativeActionSelect",
     "slowMuteToggle",
+    "workerUrlInput",
   ];
   for (const id of settingControlIds) {
     byId(id).addEventListener("change", () => {
@@ -232,6 +247,50 @@ function bindEvents(): void {
       btn.disabled = false;
       btn.textContent = "立即同步";
     }
+  });
+
+  byId("openGithubAuthBtn").addEventListener("click", () => {
+    const base = byId<HTMLInputElement>("workerUrlInput").value.trim().replace(/\/+$/, "");
+    if (!base) {
+      const status = byId("authStatusText");
+      status.className = "meta-text error";
+      status.textContent = "请先填写 Worker 服务地址";
+      return;
+    }
+    window.open(`${base}/auth/github`, "_blank", "noopener");
+  });
+
+  byId("saveAuthTokenBtn").addEventListener("click", async () => {
+    const base = byId<HTMLInputElement>("workerUrlInput").value.trim().replace(/\/+$/, "");
+    const token = byId<HTMLInputElement>("authTokenInput").value.trim();
+    const status = byId("authStatusText");
+    status.className = "meta-text";
+    status.textContent = "验证 Token 中...";
+    const res = await sendMessage<{
+      ok: boolean;
+      githubLogin?: string;
+      accountWeight?: number;
+      error?: string;
+    }>({
+      type: "AUTH_VERIFY_TOKEN",
+      workerBaseUrl: base,
+      token,
+    });
+    if (res.ok) {
+      byId<HTMLInputElement>("authTokenInput").value = "";
+      status.className = "meta-text";
+      status.textContent = `登录成功 @${res.githubLogin}（权重 ${res.accountWeight ?? 1.0}）`;
+      await loadAndRender();
+    } else {
+      status.className = "meta-text error";
+      status.textContent = res.error ?? "验证失败";
+    }
+  });
+
+  byId("authLogoutBtn").addEventListener("click", async () => {
+    await sendMessage({ type: "AUTH_LOGOUT" });
+    byId("authStatusText").textContent = "已退出登录";
+    await loadAndRender();
   });
 
   byId("tabBlackBtn").addEventListener("click", () => {

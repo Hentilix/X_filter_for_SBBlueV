@@ -59,6 +59,11 @@ export type RuntimeMessage =
       candidates: AiScanCandidate[];
     }
   | {
+      type: "AUTH_VERIFY_TOKEN";
+      workerBaseUrl: string;
+      token: string;
+    }
+  | {
       type: "AUTH_LOGOUT";
     };
 

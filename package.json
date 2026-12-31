@@ -5,11 +5,12 @@
   "type": "module",
   "workspaces": [
     "shared",
-    "extension"
+    "extension",
+    "worker"
   ],
   "scripts": {
     "typecheck": "bun run --workspaces --if-present typecheck",
-    "test": "bun test shared/test extension/test",
+    "test": "bun test shared/test extension/test worker/test",
     "build": "bun run --workspaces --if-present build"
   },
   "devDependencies": {
