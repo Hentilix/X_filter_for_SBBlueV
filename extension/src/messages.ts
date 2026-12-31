@@ -5,6 +5,7 @@ import type {
   VoteAction,
   VoteSource,
 } from "@xfilter/shared";
+import type { AiScanCandidate } from "./aiScanner";
 
 export type RuntimeMessage =
   | { type: "GET_STATE" }
@@ -52,6 +53,10 @@ export type RuntimeMessage =
       ok: boolean;
       status: number;
       error?: string;
+    }
+  | {
+      type: "AI_SCAN_CANDIDATES";
+      candidates: AiScanCandidate[];
     }
   | {
       type: "AUTH_LOGOUT";

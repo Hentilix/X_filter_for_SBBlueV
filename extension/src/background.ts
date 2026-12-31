@@ -1,9 +1,11 @@
+import { runAiScanBatch } from "./aiScanner";
 import { syncPublicBlocklist } from "./blocklistSync";
 import type { RuntimeMessage } from "./messages";
 import { enqueueSlowMuteIds, recordSlowMuteOutcome } from "./slowMuteQueue";
 import {
   STORAGE_KEYS,
   loadExtensionState,
+  saveAiScannerState,
   saveAiSettings,
   saveAuthSession,
   saveLocalBlacklist,
@@ -230,6 +232,61 @@ chrome.runtime.onMessage.addListener(
           );
           await saveSlowMuteQueue(nextQueue);
           return { ok: true };
+        }
+
+        case "AI_SCAN_CANDIDATES": {
+          const state = await loadExtensionState();
+          try {
+            const result = await runAiScanBatch(message.candidates, {
+              aiSettings: state.aiSettings,
+              scannerState: state.aiScannerState,
+              localWhitelistIds: new Set(Object.keys(state.localWhitelist)),
+              localBlacklistIds: new Set(Object.keys(state.localBlacklist)),
+              publicBlocklist: state.publicBlocklist,
+            });
+            await saveAiScannerState(result.nextScannerState);
+
+            if (result.accountBlocks.length > 0) {
+              const nextBlacklist = { ...state.localBlacklist };
+              for (const blk of result.accountBlocks) {
+                nextBlacklist[blk.restId] = {
+                  restId: blk.restId,
+                  screenName: blk.screenName,
+                  addedAt: Date.now(),
+                  reason: `ai:${blk.reason}`,
+                };
+              }
+              await saveLocalBlacklist(nextBlacklist);
+
+              for (const blk of result.accountBlocks) {
+                if (blk.allowPublicPoolSync) {
+                  await submitVoteToWorker({
+                    targetUserId: blk.restId,
+                    targetHandle: blk.screenName,
+                    targetIsBlue: blk.isBlueVerified,
+                    action: "report",
+                    source: "ai",
+                    tag: "ai-slop",
+                  });
+                }
+              }
+            }
+
+            return {
+              ok: true,
+              scannedCount: result.scannedCount,
+              budgetExhausted: result.budgetExhausted,
+              blockedAccounts: result.accountBlocks.length,
+              hiddenTweets: result.singleTweetHides.length,
+            };
+          } catch (err) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            await saveAiScannerState({
+              ...state.aiScannerState,
+              lastError: errMsg,
+            });
+            return { ok: false, error: errMsg };
+          }
         }
 
         case "AUTH_LOGOUT":

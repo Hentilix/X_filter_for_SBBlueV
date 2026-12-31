@@ -7,6 +7,11 @@ import {
   type LocalUserEntry,
 } from "@xfilter/shared";
 import {
+  createInitialAiScannerState,
+  normalizeDailyUsage,
+  type AiScannerState,
+} from "./aiScanner";
+import {
   INITIAL_SLOW_MUTE_QUEUE_STATE,
   type SlowMuteQueueState,
 } from "./slowMuteQueue";
@@ -29,6 +34,7 @@ export interface ExtensionStorageState {
   localWhitelist: Record<string, LocalUserEntry>;
   auth: AuthSession | null;
   slowMuteQueue: SlowMuteQueueState;
+  aiScannerState: AiScannerState;
 }
 
 export const STORAGE_KEYS = {
@@ -42,6 +48,7 @@ export const STORAGE_KEYS = {
   localWhitelist: "xfilter_local_whitelist",
   auth: "xfilter_auth",
   slowMuteQueue: "xfilter_slow_mute_queue",
+  aiScannerState: "xfilter_ai_scanner_state",
 } as const;
 
 export async function loadExtensionState(): Promise<ExtensionStorageState> {
@@ -63,6 +70,14 @@ export async function loadExtensionState(): Promise<ExtensionStorageState> {
     ...savedAi,
   };
 
+  const savedScanner = raw[STORAGE_KEYS.aiScannerState] as AiScannerState | undefined;
+  const aiScannerState: AiScannerState = savedScanner
+    ? {
+        ...savedScanner,
+        dailyUsage: normalizeDailyUsage(savedScanner.dailyUsage),
+      }
+    : createInitialAiScannerState();
+
   return {
     settings,
     aiSettings,
@@ -80,6 +95,7 @@ export async function loadExtensionState(): Promise<ExtensionStorageState> {
     slowMuteQueue:
       (raw[STORAGE_KEYS.slowMuteQueue] as SlowMuteQueueState | undefined) ??
       INITIAL_SLOW_MUTE_QUEUE_STATE,
+    aiScannerState,
   };
 }
 
@@ -111,4 +127,10 @@ export async function saveSlowMuteQueue(
   queue: SlowMuteQueueState,
 ): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEYS.slowMuteQueue]: queue });
+}
+
+export async function saveAiScannerState(
+  scannerState: AiScannerState,
+): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.aiScannerState]: scannerState });
 }

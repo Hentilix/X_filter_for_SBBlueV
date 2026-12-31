@@ -98,6 +98,47 @@
     </section>
 
     <section class="card">
+      <div class="card-header">
+        <h2>BYOK 分布式 AI 扫雷</h2>
+        <label class="switch">
+          <input id="aiEnabledToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <p id="aiUsageText" class="meta-text">今日已扫描：0 / 200 账号（API Key 仅存本地）</p>
+      <div class="field-col">
+        <label for="aiBaseUrlInput">OpenAI 兼容 Base URL</label>
+        <input id="aiBaseUrlInput" type="text" placeholder="https://api.openai.com/v1" />
+      </div>
+      <div class="field-col">
+        <label for="aiApiKeyInput">API Key（本地 Ollama 可留空）</label>
+        <input id="aiApiKeyInput" type="password" placeholder="sk-..." />
+      </div>
+      <div class="field-row">
+        <label for="aiModelInput">Model</label>
+        <input id="aiModelInput" type="text" placeholder="gpt-4o-mini" />
+      </div>
+      <div class="field-row">
+        <label for="aiBudgetInput">每日最大扫描账号数</label>
+        <input id="aiBudgetInput" type="number" min="1" max="5000" />
+      </div>
+      <label class="check-row" style="margin-top: 8px">
+        <input id="aiBlueOnlyToggle" type="checkbox" />
+        <span>仅扫描未关注蓝 V 账号（省 Token）</span>
+      </label>
+      <div class="field-col">
+        <label for="aiCustomPromptInput">自定义 Prompt（留空则使用内置标准 Rubric）</label>
+        <textarea id="aiCustomPromptInput" rows="2" placeholder="可选：填写后仅本地生效，禁止同步至公共池"></textarea>
+      </div>
+      <label class="check-row" style="margin-top: 6px">
+        <input id="aiSyncPublicToggle" type="checkbox" />
+        <span>将高置信 AI 判定同步至公共池（权重 0.5）</span>
+      </label>
+      <p id="aiPromptNotice" class="meta-text"></p>
+      <p id="aiErrorText" class="meta-text error"></p>
+    </section>
+
+    <section class="card">
       <h2>本地黑白名单管理</h2>
       <div class="tabs">
         <button id="tabBlackBtn" class="tab active" type="button">本地黑名单</button>

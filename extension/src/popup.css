@@ -115,6 +115,23 @@ h2 {
   margin-top: 8px;
 }
 
+.field-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.field-col label {
+  font-size: 11px;
+  color: #8b98a5;
+}
+
+.field-col input,
+.field-col textarea {
+  width: 100%;
+}
+
 select,
 input[type="text"],
 input[type="password"],

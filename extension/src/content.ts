@@ -17,6 +17,7 @@ function toDomState(s: ExtensionStorageState): DomFilterState {
     publicBlocklist: s.publicBlocklist,
     localBlacklistIds: new Set(Object.keys(s.localBlacklist)),
     localWhitelistIds: new Set(Object.keys(s.localWhitelist)),
+    aiHiddenTweetIds: new Set(s.aiScannerState.hiddenTweetIds),
   };
 }
 
@@ -124,11 +125,35 @@ const controller = new XDomFilterController(
   },
 );
 
+let pendingAiTimer: number | null = null;
+const dispatchedAiTweets = new Set<string>();
+
+function scheduleAiCandidateFlush(): void {
+  if (!currentStorage?.aiSettings.enabled) return;
+  if (pendingAiTimer !== null) return;
+  pendingAiTimer = window.setTimeout(() => {
+    pendingAiTimer = null;
+    const all = controller.collectAiScanCandidates(document);
+    const fresh = all.filter((c) => !dispatchedAiTweets.has(c.tweetId));
+    if (fresh.length === 0) return;
+    for (const c of fresh) {
+      dispatchedAiTweets.add(c.tweetId);
+    }
+    sendRuntimeMessage({
+      type: "AI_SCAN_CANDIDATES",
+      candidates: fresh,
+    }).catch((err) => {
+      console.error("[XFilter] AI scan dispatch failed:", err);
+    });
+  }, 2500);
+}
+
 function scheduleDomScan(): void {
   if (pendingScanRaf !== null) return;
   pendingScanRaf = window.requestAnimationFrame(() => {
     pendingScanRaf = null;
     controller.processAll(document, window.location.pathname);
+    scheduleAiCandidateFlush();
   });
 }
 

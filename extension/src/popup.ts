@@ -109,7 +109,55 @@ function renderState(state: ExtensionStorageState): void {
     slowStatusEl.textContent = `队列状态: 待同步 ${q.pendingIds.length} / 已同步 ${q.syncedIds.length}`;
   }
 
+  // AI Scanner section
+  byId<HTMLInputElement>("aiEnabledToggle").checked = state.aiSettings.enabled;
+  byId<HTMLInputElement>("aiBaseUrlInput").value = state.aiSettings.baseUrl;
+  byId<HTMLInputElement>("aiApiKeyInput").value = state.aiSettings.apiKey;
+  byId<HTMLInputElement>("aiModelInput").value = state.aiSettings.model;
+  byId<HTMLInputElement>("aiBudgetInput").value = String(state.aiSettings.dailyBudget);
+  byId<HTMLInputElement>("aiBlueOnlyToggle").checked = state.aiSettings.blueVerifiedOnly;
+  byId<HTMLTextAreaElement>("aiCustomPromptInput").value = state.aiSettings.customPrompt;
+
+  const isCustomPrompt = state.aiSettings.customPrompt.trim().length > 0;
+  const aiSyncToggle = byId<HTMLInputElement>("aiSyncPublicToggle");
+  aiSyncToggle.checked = isCustomPrompt ? false : state.aiSettings.syncToPublicPool;
+  aiSyncToggle.disabled = isCustomPrompt;
+
+  byId("aiUsageText").textContent =
+    `今日已扫描：${state.aiScannerState.dailyUsage.scannedCount} / ${state.aiSettings.dailyBudget} 账号（API Key 仅存本地）`;
+  byId("aiPromptNotice").textContent = isCustomPrompt
+    ? "已启用自定义 Prompt：仅本地生效，已自动禁止同步至公共池。"
+    : "";
+  byId("aiErrorText").textContent = state.aiScannerState.lastError
+    ? `上次 AI 扫描错误: ${state.aiScannerState.lastError}`
+    : "";
+
   renderLocalList();
+}
+
+async function saveCurrentAiSettings(): Promise<void> {
+  if (!currentState) return;
+  const customPrompt = byId<HTMLTextAreaElement>("aiCustomPromptInput").value;
+  const isCustom = customPrompt.trim().length > 0;
+  const rawBudget = Number(byId<HTMLInputElement>("aiBudgetInput").value);
+  const dailyBudget = Number.isFinite(rawBudget) && rawBudget >= 1 ? Math.floor(rawBudget) : 200;
+
+  const nextAi = {
+    ...currentState.aiSettings,
+    enabled: byId<HTMLInputElement>("aiEnabledToggle").checked,
+    baseUrl: byId<HTMLInputElement>("aiBaseUrlInput").value.trim(),
+    apiKey: byId<HTMLInputElement>("aiApiKeyInput").value.trim(),
+    model: byId<HTMLInputElement>("aiModelInput").value.trim(),
+    dailyBudget,
+    blueVerifiedOnly: byId<HTMLInputElement>("aiBlueOnlyToggle").checked,
+    customPrompt,
+    syncToPublicPool: isCustom
+      ? false
+      : byId<HTMLInputElement>("aiSyncPublicToggle").checked,
+  };
+  currentState.aiSettings = nextAi;
+  await sendMessage({ type: "UPDATE_AI_SETTINGS", aiSettings: nextAi });
+  renderState(currentState);
 }
 
 async function saveCurrentSettings(): Promise<void> {
@@ -154,6 +202,22 @@ function bindEvents(): void {
   for (const id of settingControlIds) {
     byId(id).addEventListener("change", () => {
       saveCurrentSettings().catch((err) => console.error(err));
+    });
+  }
+
+  const aiControlIds = [
+    "aiEnabledToggle",
+    "aiBaseUrlInput",
+    "aiApiKeyInput",
+    "aiModelInput",
+    "aiBudgetInput",
+    "aiBlueOnlyToggle",
+    "aiCustomPromptInput",
+    "aiSyncPublicToggle",
+  ];
+  for (const id of aiControlIds) {
+    byId(id).addEventListener("change", () => {
+      saveCurrentAiSettings().catch((err) => console.error(err));
     });
   }
 

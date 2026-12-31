@@ -5,6 +5,7 @@ import {
   type FilterSettings,
   type XUserMetadata,
 } from "@xfilter/shared";
+import type { AiScanCandidate } from "./aiScanner";
 import {
   detectTweetSurface,
   getStatusIdFromPathname,
@@ -21,6 +22,7 @@ export interface DomFilterState {
   publicBlocklist: BlocklistDocument | null;
   localBlacklistIds: Set<string>;
   localWhitelistIds: Set<string>;
+  aiHiddenTweetIds?: Set<string>;
 }
 
 const STATUS_LINK_RE = /\/([A-Za-z0-9_]+)\/status\/(\d+)/;
@@ -172,8 +174,42 @@ export class XDomFilterController {
       publicBlocklist: this.state.publicBlocklist,
     });
 
-    this.applyDecisionToArticle(article, user, decision);
-    return decision;
+    const effectiveDecision: FilterDecision =
+      !decision.shouldBlock &&
+      tweetId !== null &&
+      this.state.aiHiddenTweetIds?.has(tweetId) &&
+      decision.reason === "not_matched"
+        ? {
+            shouldBlock: true,
+            reason: "local_blacklist",
+            hideMode: this.state.settings.hideMode,
+          }
+        : decision;
+
+    this.applyDecisionToArticle(article, user, effectiveDecision);
+    return effectiveDecision;
+  }
+
+  public collectAiScanCandidates(root: ParentNode): AiScanCandidate[] {
+    const articles = root.querySelectorAll<HTMLElement>('article[data-testid="tweet"]');
+    const candidates: AiScanCandidate[] = [];
+    for (const article of articles) {
+      const { tweetId, user } = this.extractTweetContext(article);
+      if (!tweetId || !user) continue;
+      const textEl = article.querySelector<HTMLElement>('[data-testid="tweetText"]');
+      const text = textEl?.textContent?.trim() ?? "";
+      if (!text) continue;
+      candidates.push({
+        tweetId,
+        restId: user.restId,
+        screenName: user.screenName,
+        isBlueVerified: user.isBlueVerified,
+        following: user.following,
+        bio: user.bio ?? "",
+        text,
+      });
+    }
+    return candidates;
   }
 
   private ensureShieldButton(article: HTMLElement, user: XUserMetadata): void {
