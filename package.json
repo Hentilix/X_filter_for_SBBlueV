@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "shared"
+    "shared",
+    "extension"
   ],
   "scripts": {
     "typecheck": "bun run --workspaces --if-present typecheck",
-    "test": "bun test shared/test",
+    "test": "bun test shared/test extension/test",
     "build": "bun run --workspaces --if-present build"
   },
   "devDependencies": {

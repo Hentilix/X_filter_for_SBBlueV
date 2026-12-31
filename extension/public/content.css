@@ -1,0 +1,78 @@
+.xfilter-hidden {
+  display: none !important;
+}
+
+.xfilter-collapsed-body {
+  display: none !important;
+}
+
+.xfilter-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(113, 118, 123, 0.35);
+  background: rgba(113, 118, 123, 0.08);
+  color: #71767b;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.xfilter-placeholder-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xfilter-placeholder-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.xfilter-btn {
+  appearance: none;
+  border: 1px solid rgba(113, 118, 123, 0.4);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.xfilter-btn:hover {
+  background: rgba(29, 155, 240, 0.12);
+  border-color: #1d9bf0;
+  color: #1d9bf0;
+}
+
+.xfilter-shield-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #71767b;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.xfilter-shield-btn:hover {
+  background: rgba(244, 33, 46, 0.12);
+  color: #f4212e;
+}
+
+.xfilter-shield-btn:active {
+  transform: scale(0.92);
+}

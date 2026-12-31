@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>X Filter for SBBlueV</title>
+    <link rel="stylesheet" href="./src/popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="title-row">
+        <h1>X Filter</h1>
+        <span class="badge">SBBlueV</span>
+      </div>
+      <label class="switch">
+        <input id="enabledToggle" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="stats-bar">
+      <div class="stat">
+        <span class="stat-val" id="statPublicCount">0</span>
+        <span class="stat-label">公共黑名单</span>
+      </div>
+      <div class="stat">
+        <span class="stat-val" id="statLocalBlackCount">0</span>
+        <span class="stat-label">本地黑名单</span>
+      </div>
+      <div class="stat">
+        <span class="stat-val" id="statLocalWhiteCount">0</span>
+        <span class="stat-label">本地白名单</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>公共池同步</h2>
+        <button id="syncNowBtn" class="btn-primary" type="button">立即同步</button>
+      </div>
+      <p id="syncStatus" class="meta-text">尚未同步</p>
+    </section>
+
+    <section class="card">
+      <h2>过滤范围（三区域独立开关）</h2>
+      <label class="check-row">
+        <input id="surfaceMain" type="checkbox" />
+        <span>主时间线（For You / Following）</span>
+      </label>
+      <label class="check-row">
+        <input id="surfaceReplies" type="checkbox" />
+        <span>评论区（Conversation / Replies）</span>
+      </label>
+      <label class="check-row">
+        <input id="surfaceQuotes" type="checkbox" />
+        <span>引用推文与搜索结果（Quotes & Search）</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>过滤策略与防误伤</h2>
+      <label class="check-row">
+        <input id="protectFollowing" type="checkbox" />
+        <span>保护已关注账号（following 默认绝不隐藏）</span>
+      </label>
+      <div class="field-row">
+        <label for="hideModeSelect">隐藏样式</label>
+        <select id="hideModeSelect">
+          <option value="collapse">单行折叠占位条</option>
+          <option value="hide">彻底隐藏</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label for="confidenceSelect">公共池置信度档位</label>
+        <select id="confidenceSelect">
+          <option value="strict">严格 (蓝V≥3 / 非蓝V≥5)</option>
+          <option value="balanced">平衡 (蓝V≥4.5 / 非蓝V≥6.5)</option>
+          <option value="conservative">保守 (蓝V≥6 / 非蓝V≥8)</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>X 原生联动</h2>
+      <div class="field-row">
+        <label for="nativeActionSelect">点击 🛡️ 时原生操作</label>
+        <select id="nativeActionSelect">
+          <option value="off">关闭（仅扩展隐藏）</option>
+          <option value="mute">原生 Mute</option>
+          <option value="block">原生 Block</option>
+        </select>
+      </div>
+      <label class="check-row">
+        <input id="slowMuteToggle" type="checkbox" />
+        <span>进阶：慢速后台 Mute 同步队列（≥30s/次，遇 429 自动暂停）</span>
+      </label>
+      <p id="slowMuteStatus" class="meta-text"></p>
+    </section>
+
+    <section class="card">
+      <h2>本地黑白名单管理</h2>
+      <div class="tabs">
+        <button id="tabBlackBtn" class="tab active" type="button">本地黑名单</button>
+        <button id="tabWhiteBtn" class="tab" type="button">本地白名单</button>
+      </div>
+      <ul id="localListContainer" class="user-list"></ul>
+    </section>
+
+    <script type="module" src="./src/popup.ts"></script>
+  </body>
+</html>
