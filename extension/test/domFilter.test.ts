@@ -196,4 +196,54 @@ describe("XDomFilterController", () => {
     expect(controller.processAll(doc, "/home")).toBe(1);
     expect(cell.classList.contains("xfilter-hidden")).toBe(true);
   });
+
+  test("injects shield button into the engagement action bar when multiple role=group exist", () => {
+    const win = new Window();
+    const doc = win.document as unknown as Document;
+
+    const controller = new XDomFilterController(
+      {
+        settings: DEFAULT_FILTER_SETTINGS,
+        publicBlocklist: null,
+        localBlacklistIds: new Set(),
+        localWhitelistIds: new Set(),
+      },
+      {
+        onQuickBlock: () => {},
+        onWhitelist: () => {},
+        onVouch: () => {},
+      },
+    );
+
+    controller.ingestGraphqlData(
+      [
+        {
+          restId: "888001",
+          screenName: "normal_user",
+          isBlueVerified: true,
+          following: false,
+        },
+      ],
+      { "30001": "888001" },
+    );
+
+    const cell = buildTweetDom(doc, {
+      tweetId: "30001",
+      handle: "normal_user",
+      text: "Tweet with media group and engagement group",
+    });
+    const article = cell.querySelector("article")!;
+    const existingGroup = article.querySelector('[role="group"]')!;
+    existingGroup.innerHTML = `<button data-testid="reply">1</button><button data-testid="like">8</button>`;
+
+    const mediaGroup = doc.createElement("div");
+    mediaGroup.setAttribute("role", "group");
+    mediaGroup.dataset.testid = "mediaGroup";
+    article.insertBefore(mediaGroup, existingGroup);
+
+    controller.processAll(doc, "/home");
+
+    expect(mediaGroup.querySelector(".xfilter-shield-btn")).toBeNull();
+    expect(existingGroup.querySelector(".xfilter-shield-btn")).not.toBeNull();
+  });
 });

@@ -206,9 +206,20 @@ const observer = new MutationObserver(() => {
   scheduleDomScan();
 });
 
-if (document.body) {
+function startObserving(): void {
+  if (!document.body) return;
   observer.observe(document.body, { childList: true, subtree: true });
+  scheduleDomScan();
 }
+
+if (document.body) {
+  startObserving();
+} else {
+  window.addEventListener("DOMContentLoaded", startObserving, { once: true });
+}
+
+// Request replay of any GraphQL payloads intercepted before content script mounted
+window.postMessage({ type: "XFILTER_CONTENT_READY" }, window.location.origin);
 
 refreshStateAndScan().catch((err) => {
   console.error("[XFilter] Initial state load failed:", err);

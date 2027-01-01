@@ -1,3 +1,4 @@
+import type { XUserMetadata } from "@xfilter/shared";
 import { extractGraphqlMetadata } from "./graphqlParser";
 import type {
   PageNativeActionRequest,
@@ -10,10 +11,11 @@ import type {
 const X_WEB_BEARER =
   "Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
 
-const GRAPHQL_URL_HINT = "/i/api/graphql/";
+const cachedUsersById = new Map<string, XUserMetadata>();
+const cachedTweetAuthors: Record<string, string> = {};
 
 function isGraphqlUrl(url: string): boolean {
-  return url.includes(GRAPHQL_URL_HINT);
+  return url.includes("/graphql/");
 }
 
 function getCookieValue(name: string): string | null {
@@ -36,11 +38,48 @@ function publishGraphqlPayload(payload: unknown): void {
   ) {
     return;
   }
+
+  for (const user of extracted.users) {
+    const existing = cachedUsersById.get(user.restId);
+    cachedUsersById.set(
+      user.restId,
+      existing
+        ? {
+            restId: user.restId,
+            screenName: user.screenName || existing.screenName,
+            isBlueVerified: user.isBlueVerified || existing.isBlueVerified,
+            following: user.following || existing.following,
+            bio: user.bio !== undefined ? user.bio : existing.bio,
+          }
+        : user,
+    );
+  }
+  for (const [tweetId, authorRestId] of Object.entries(extracted.tweetAuthors)) {
+    cachedTweetAuthors[tweetId] = authorRestId;
+  }
+
   window.postMessage(
     {
       type: "XFILTER_GRAPHQL_DATA",
       users: extracted.users,
       tweetAuthors: extracted.tweetAuthors,
+    },
+    window.location.origin,
+  );
+}
+
+function replayCachedGraphqlData(): void {
+  if (
+    cachedUsersById.size === 0 &&
+    Object.keys(cachedTweetAuthors).length === 0
+  ) {
+    return;
+  }
+  window.postMessage(
+    {
+      type: "XFILTER_GRAPHQL_DATA",
+      users: Array.from(cachedUsersById.values()),
+      tweetAuthors: { ...cachedTweetAuthors },
     },
     window.location.origin,
   );
@@ -162,21 +201,30 @@ async function executeNativeAction(
   }
 }
 
-function listenNativeActions(): void {
+function listenPageMessages(): void {
   window.addEventListener("message", (event: MessageEvent) => {
     if (event.source !== window || event.origin !== window.location.origin) {
       return;
     }
-    const data = event.data as PageNativeActionRequest | undefined;
-    if (!data || data.type !== "XFILTER_NATIVE_ACTION_REQ") {
+    const data = event.data as
+      | PageNativeActionRequest
+      | { type: "XFILTER_CONTENT_READY" }
+      | undefined;
+    if (!data) return;
+
+    if (data.type === "XFILTER_CONTENT_READY") {
+      replayCachedGraphqlData();
       return;
     }
-    executeNativeAction(data).then((res) => {
-      window.postMessage(res, window.location.origin);
-    });
+
+    if (data.type === "XFILTER_NATIVE_ACTION_REQ") {
+      executeNativeAction(data).then((res) => {
+        window.postMessage(res, window.location.origin);
+      });
+    }
   });
 }
 
 hookFetch();
 hookXhr();
-listenNativeActions();
+listenPageMessages();

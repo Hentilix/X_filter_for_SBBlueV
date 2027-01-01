@@ -212,8 +212,20 @@ export class XDomFilterController {
     return candidates;
   }
 
+  private findActionBar(article: HTMLElement): HTMLElement | null {
+    const groups = Array.from(article.querySelectorAll<HTMLElement>('[role="group"]'));
+    if (groups.length === 0) return null;
+
+    const engagementGroup = groups.find(
+      (g) =>
+        g.querySelector('[data-testid="reply"], [data-testid="like"], [data-testid="bookmark"]') !==
+        null,
+    );
+    return engagementGroup ?? groups[groups.length - 1] ?? null;
+  }
+
   private ensureShieldButton(article: HTMLElement, user: XUserMetadata): void {
-    const actionBar = article.querySelector<HTMLElement>('[role="group"]');
+    const actionBar = this.findActionBar(article);
     if (!actionBar) return;
 
     const existing = actionBar.querySelector<HTMLButtonElement>(".xfilter-shield-btn");
