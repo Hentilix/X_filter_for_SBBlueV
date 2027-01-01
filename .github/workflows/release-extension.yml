@@ -1,0 +1,92 @@
+name: Build & Release Chrome Extension
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "extension/**"
+      - "shared/**"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.base.json"
+      - ".github/workflows/release-extension.yml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-extension-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run tests
+        run: bun test
+
+      - name: Build extension
+        run: bun run build
+
+      - name: Package extension zip
+        id: package
+        run: |
+          VERSION=$(node -p "require('./extension/dist/manifest.json').version")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          (cd extension/dist && zip -r ../../x-filter-extension.zip .)
+          ls -lh x-filter-extension.zip
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXT_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA::7}"
+
+          INSTALL_HELP=$'### 安装方法\n1. 下载下方 `x-filter-extension.zip` 并解压到一个独立文件夹。\n2. 在 Chrome / Edge 打开 `chrome://extensions`，开启右上角「开发者模式」。\n3. 点击「加载已解压的扩展程序」，选择刚才解压的文件夹即可。'
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            cp x-filter-extension.zip "x-filter-extension-${TAG}.zip"
+            NOTES=$(printf "## X Filter for SBBlueV %s\n\n- Extension version: \`%s\`\n- Commit: \`%s\`\n\n%s\n" "${TAG}" "${EXT_VERSION}" "${SHORT_SHA}" "${INSTALL_HELP}")
+            if gh release view "${TAG}" >/dev/null 2>&1; then
+              gh release upload "${TAG}" x-filter-extension.zip "x-filter-extension-${TAG}.zip" --clobber
+              gh release edit "${TAG}" --title "X Filter for SBBlueV ${TAG}" --notes "${NOTES}"
+            else
+              gh release create "${TAG}" x-filter-extension.zip "x-filter-extension-${TAG}.zip" \
+                --title "X Filter for SBBlueV ${TAG}" \
+                --notes "${NOTES}"
+            fi
+          else
+            TAG="latest"
+            git tag -f "${TAG}" "${GITHUB_SHA}"
+            git push origin -f "refs/tags/${TAG}"
+            NOTES=$(printf "## X Filter for SBBlueV (Latest Main Build)\n\n自动从 \`main\` 分支最新代码构建（忽略 \`data/blocklist.json\` 同步提交）。\n\n- Extension version: \`%s\`\n- Commit: \`%s\`\n\n%s\n" "${EXT_VERSION}" "${SHORT_SHA}" "${INSTALL_HELP}")
+            if gh release view "${TAG}" >/dev/null 2>&1; then
+              gh release upload "${TAG}" x-filter-extension.zip --clobber
+              gh release edit "${TAG}" --title "Latest Build (main)" --notes "${NOTES}"
+            else
+              gh release create "${TAG}" x-filter-extension.zip \
+                --title "Latest Build (main)" \
+                --notes "${NOTES}"
+            fi
+          fi

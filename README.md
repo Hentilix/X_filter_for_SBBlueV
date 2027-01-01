@@ -25,6 +25,14 @@ X_filter_for_SBBlueV/
 └── DEV_REPORT.md             # 开发交付报告与验收记录
 ```
 
+## 快速安装（推荐）
+
+前往本仓库的 [Releases](https://github.com/Hentilix/X_filter_for_SBBlueV/releases/tag/latest) 页面下载 `x-filter-extension.zip`，解压到一个独立文件夹后：
+
+1. 在 Chrome / Edge 打开 `chrome://extensions`
+2. 开启右上角「开发者模式」
+3. 点击「加载已解压的扩展程序」，选择解压出来的文件夹即可使用
+
 ## 本地构建与测试
 
 需要 [Bun](https://bun.sh/)（实测版本 `1.5.0`）：
