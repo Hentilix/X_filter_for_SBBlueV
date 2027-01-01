@@ -1,5 +1,6 @@
 import {
   evaluateUserFilter,
+  isValidRestId,
   type BlocklistDocument,
   type FilterDecision,
   type FilterSettings,
@@ -27,6 +28,41 @@ export interface DomFilterState {
 
 const STATUS_LINK_RE = /\/([A-Za-z0-9_]+)\/status\/(\d+)/;
 const HANDLE_PATH_RE = /^\/([A-Za-z0-9_]+)$/;
+const ENGAGEMENT_ARIA_RE = /\b(share|bookmark|like|likes|repost|reposts|reply|replies)\b|分享|书签|喜欢|转帖|转发|回复/i;
+const SHARE_OR_BOOKMARK_ARIA_RE = /\b(share|bookmark)\b|分享|书签/i;
+
+function makeHandleFallbackId(handle: string): string {
+  return `handle:${handle.toLowerCase()}`;
+}
+
+function detectDomBlueVerified(article: HTMLElement): boolean {
+  return (
+    article.querySelector(
+      '[data-testid="icon-verified"], svg[aria-label*="Verified"], svg[aria-label*="认证"], [aria-label*="Verified account"]',
+    ) !== null
+  );
+}
+
+function extractTweetTextFromArticle(article: HTMLElement): string {
+  const legacyText = article.querySelector<HTMLElement>('[data-testid="tweetText"]');
+  if (legacyText?.textContent) {
+    return legacyText.textContent.trim();
+  }
+
+  // Modern X DOM without data-testid: collect longest meaningful [lang] or [dir="auto"] text block
+  const candidates = Array.from(
+    article.querySelectorAll<HTMLElement>('[lang], [dir="auto"]'),
+  );
+  let best = "";
+  for (const el of candidates) {
+    if (el.closest("button, a")) continue;
+    const t = el.textContent?.trim() ?? "";
+    if (t.length > best.length) {
+      best = t;
+    }
+  }
+  return best;
+}
 
 export class XDomFilterController {
   private usersByRestId = new Map<string, XUserMetadata>();
@@ -117,22 +153,55 @@ export class XDomFilterController {
     }
 
     if (!restId) {
-      return { tweetId, handle, user: null };
+      if (!handle) {
+        return { tweetId, handle, user: null };
+      }
+      // Graceful DOM fallback when GraphQL metadata has not arrived yet
+      const fallbackUser: XUserMetadata = {
+        restId: makeHandleFallbackId(handle),
+        screenName: handle,
+        isBlueVerified: detectDomBlueVerified(article),
+        following: false,
+      };
+      return { tweetId, handle, user: fallbackUser };
     }
 
     const cached = this.usersByRestId.get(restId);
     const user: XUserMetadata = cached ?? {
       restId,
       screenName: handle ?? "",
-      isBlueVerified: false,
+      isBlueVerified: detectDomBlueVerified(article),
       following: false,
     };
 
     return { tweetId, handle: user.screenName || handle, user };
   }
 
+  public findTweetElements(root: ParentNode): HTMLElement[] {
+    const legacy = Array.from(
+      root.querySelectorAll<HTMLElement>('article[data-testid="tweet"]'),
+    );
+    if (legacy.length > 0) {
+      return legacy;
+    }
+
+    const roleArticles = Array.from(
+      root.querySelectorAll<HTMLElement>('[role="article"]'),
+    );
+    const pool =
+      roleArticles.length > 0
+        ? roleArticles
+        : Array.from(root.querySelectorAll<HTMLElement>("article"));
+
+    return pool.filter(
+      (el) =>
+        el.querySelector('a[href*="/status/"]') !== null ||
+        this.findActionBar(el) !== null,
+    );
+  }
+
   public processAll(root: ParentNode, pathname: string): number {
-    const articles = root.querySelectorAll<HTMLElement>('article[data-testid="tweet"]');
+    const articles = this.findTweetElements(root);
     let blockedCount = 0;
     for (const article of articles) {
       const decision = this.processTweetArticle(article, pathname);
@@ -157,8 +226,9 @@ export class XDomFilterController {
     const focalStatusId = getStatusIdFromPathname(pathname);
     const isFocalStatusTweet = focalStatusId !== null && tweetId === focalStatusId;
     const isInsideQuotedTweet =
-      article.parentElement?.closest('[data-testid="quoteTweet"], [role="blockquote"]') !==
-      null;
+      article.parentElement?.closest(
+        '[data-testid="quoteTweet"], [role="blockquote"], [role="article"], article',
+      ) !== null;
 
     const surface = detectTweetSurface({
       pathname,
@@ -166,12 +236,25 @@ export class XDomFilterController {
       isFocalStatusTweet,
     });
 
+    // Support both numeric rest_id and handle:<name> fallback entries seamlessly
+    const handleFallbackId = user.screenName
+      ? makeHandleFallbackId(user.screenName)
+      : null;
+    const effectiveWhitelist =
+      handleFallbackId && this.state.localWhitelistIds.has(handleFallbackId)
+        ? new Set([...this.state.localWhitelistIds, user.restId])
+        : this.state.localWhitelistIds;
+    const effectiveBlacklist =
+      handleFallbackId && this.state.localBlacklistIds.has(handleFallbackId)
+        ? new Set([...this.state.localBlacklistIds, user.restId])
+        : this.state.localBlacklistIds;
+
     const decision = evaluateUserFilter(user, {
       settings: this.state.settings,
       surface,
-      localWhitelistIds: this.state.localWhitelistIds,
-      localBlacklistIds: this.state.localBlacklistIds,
-      publicBlocklist: this.state.publicBlocklist,
+      localWhitelistIds: effectiveWhitelist,
+      localBlacklistIds: effectiveBlacklist,
+      publicBlocklist: isValidRestId(user.restId) ? this.state.publicBlocklist : null,
     });
 
     const effectiveDecision: FilterDecision =
@@ -191,13 +274,12 @@ export class XDomFilterController {
   }
 
   public collectAiScanCandidates(root: ParentNode): AiScanCandidate[] {
-    const articles = root.querySelectorAll<HTMLElement>('article[data-testid="tweet"]');
+    const articles = this.findTweetElements(root);
     const candidates: AiScanCandidate[] = [];
     for (const article of articles) {
       const { tweetId, user } = this.extractTweetContext(article);
       if (!tweetId || !user) continue;
-      const textEl = article.querySelector<HTMLElement>('[data-testid="tweetText"]');
-      const text = textEl?.textContent?.trim() ?? "";
+      const text = extractTweetTextFromArticle(article);
       if (!text) continue;
       candidates.push({
         tweetId,
@@ -213,15 +295,46 @@ export class XDomFilterController {
   }
 
   private findActionBar(article: HTMLElement): HTMLElement | null {
+    // 1. Legacy X DOM: [role="group"] containing engagement buttons
     const groups = Array.from(article.querySelectorAll<HTMLElement>('[role="group"]'));
-    if (groups.length === 0) return null;
+    if (groups.length > 0) {
+      const engagementGroup = groups.find(
+        (g) =>
+          g.querySelector(
+            '[data-testid="reply"], [data-testid="like"], [data-testid="bookmark"]',
+          ) !== null,
+      );
+      if (engagementGroup) return engagementGroup;
+    }
 
-    const engagementGroup = groups.find(
-      (g) =>
-        g.querySelector('[data-testid="reply"], [data-testid="like"], [data-testid="bookmark"]') !==
-        null,
+    // 2. Modern X DOM (zero data-testid): locate engagement bar via aria-label buttons
+    const buttons = Array.from(
+      article.querySelectorAll<HTMLButtonElement>("button[aria-label]"),
     );
-    return engagementGroup ?? groups[groups.length - 1] ?? null;
+    const anchorBtn =
+      [...buttons]
+        .reverse()
+        .find((b) => SHARE_OR_BOOKMARK_ARIA_RE.test(b.getAttribute("aria-label") ?? "")) ??
+      [...buttons]
+        .reverse()
+        .find((b) => ENGAGEMENT_ARIA_RE.test(b.getAttribute("aria-label") ?? ""));
+
+    if (anchorBtn) {
+      let cur: HTMLElement | null = anchorBtn.parentElement;
+      while (cur && cur !== article) {
+        const btnCount = cur.querySelectorAll("button").length;
+        const hasStatusLink = cur.querySelector('a[href*="/status/"]') !== null;
+        if (btnCount >= 3 && !hasStatusLink) {
+          return cur;
+        }
+        cur = cur.parentElement;
+      }
+      if (anchorBtn.parentElement && anchorBtn.parentElement !== article) {
+        return anchorBtn.parentElement;
+      }
+    }
+
+    return groups[groups.length - 1] ?? null;
   }
 
   private ensureShieldButton(article: HTMLElement, user: XUserMetadata): void {
@@ -255,7 +368,9 @@ export class XDomFilterController {
     decision: FilterDecision,
   ): void {
     const container =
-      article.closest<HTMLElement>('[data-testid="cellInnerDiv"]') ?? article;
+      article.closest<HTMLElement>('[data-testid="cellInnerDiv"]') ??
+      article.closest<HTMLElement>("li") ??
+      article;
     const existingPlaceholder = container.querySelector<HTMLElement>(
       ":scope > .xfilter-placeholder",
     );

@@ -1,4 +1,4 @@
-import type { NativeActionMode, XUserMetadata } from "@xfilter/shared";
+import { isValidRestId, type NativeActionMode, type XUserMetadata } from "@xfilter/shared";
 import { XDomFilterController, type DomFilterState } from "./domFilter";
 import type {
   PageNativeActionRequest,
@@ -96,7 +96,7 @@ const controller = new XDomFilterController(
       });
 
       const mode = currentStorage?.settings.nativeActionOnReport ?? "off";
-      if (mode !== "off") {
+      if (mode !== "off" && isValidRestId(user.restId)) {
         await sendPageNativeAction(mode, user.restId);
       }
     },

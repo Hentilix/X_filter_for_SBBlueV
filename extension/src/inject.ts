@@ -15,7 +15,7 @@ const cachedUsersById = new Map<string, XUserMetadata>();
 const cachedTweetAuthors: Record<string, string> = {};
 
 function isGraphqlUrl(url: string): boolean {
-  return url.includes("/graphql/");
+  return url.includes("/graphql/") || url.includes("/i/api/");
 }
 
 function getCookieValue(name: string): string | null {
@@ -136,10 +136,17 @@ function hookXhr(): void {
       .__xfilterUrl;
     if (trackedUrl && isGraphqlUrl(trackedUrl)) {
       this.addEventListener("load", () => {
-        if (this.status >= 200 && this.status < 300 && typeof this.responseText === "string") {
+        if (this.status >= 200 && this.status < 300) {
           try {
-            const parsed: unknown = JSON.parse(this.responseText);
-            publishGraphqlPayload(parsed);
+            let parsed: unknown = null;
+            if (this.responseType === "" || this.responseType === "text") {
+              parsed = JSON.parse(this.responseText);
+            } else if (this.responseType === "json") {
+              parsed = this.response;
+            }
+            if (parsed !== null) {
+              publishGraphqlPayload(parsed);
+            }
           } catch {
             // Non-JSON response
           }

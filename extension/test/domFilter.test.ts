@@ -246,4 +246,69 @@ describe("XDomFilterController", () => {
     expect(mediaGroup.querySelector(".xfilter-shield-btn")).toBeNull();
     expect(existingGroup.querySelector(".xfilter-shield-btn")).not.toBeNull();
   });
+
+  test("supports modern X DOM (zero data-testid, div[role=article] inside li, aria-label buttons) even before GraphQL arrives", () => {
+    const win = new Window();
+    const doc = win.document as unknown as Document;
+    const blockedCalls: XUserMetadata[] = [];
+
+    const controller = new XDomFilterController(
+      {
+        settings: DEFAULT_FILTER_SETTINGS,
+        publicBlocklist: null,
+        localBlacklistIds: new Set(),
+        localWhitelistIds: new Set(),
+      },
+      {
+        onQuickBlock: (u) => blockedCalls.push(u),
+        onWhitelist: () => {},
+        onVouch: () => {},
+      },
+    );
+
+    const ul = doc.createElement("ul");
+    const li = doc.createElement("li");
+    li.innerHTML = `
+      <div role="article">
+        <a href="/iCosint/status/2138813236468433040">4h</a>
+        <button aria-label="More">...</button>
+        <div lang="zh">这是一条新版 X 页面上的推文正文</div>
+        <div class="action-bar">
+          <button aria-label="1 Reply. Reply">1</button>
+          <button aria-label="0 reposts. Repost">0</button>
+          <button aria-label="9 Likes. Like">9</button>
+          <button aria-label="Bookmark">B</button>
+          <button aria-label="Share">S</button>
+        </div>
+      </div>
+    `;
+    ul.appendChild(li);
+    doc.body.appendChild(ul);
+
+    // Works without GraphQL payload (uses handle:icosint local fallback)
+    controller.processAll(doc, "/home");
+
+    const actionBar = li.querySelector(".action-bar")!;
+    const shieldBtn = actionBar.querySelector<HTMLButtonElement>(".xfilter-shield-btn");
+    expect(shieldBtn).not.toBeNull();
+    shieldBtn!.click();
+    expect(blockedCalls).toHaveLength(1);
+    expect(blockedCalls[0]!.restId).toBe("handle:icosint");
+    expect(blockedCalls[0]!.screenName).toBe("iCosint");
+
+    // Blocking handle:icosint collapses the tweet inside li
+    controller.updateState({
+      settings: DEFAULT_FILTER_SETTINGS,
+      publicBlocklist: null,
+      localBlacklistIds: new Set(["handle:icosint"]),
+      localWhitelistIds: new Set(),
+    });
+    expect(controller.processAll(doc, "/home")).toBe(1);
+    expect(li.querySelector(".xfilter-placeholder")).not.toBeNull();
+
+    // AI scanner can also extract tweet text without data-testid
+    const candidates = controller.collectAiScanCandidates(doc);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]!.text).toContain("新版 X 页面");
+  });
 });

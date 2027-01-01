@@ -1,3 +1,4 @@
+import { isValidRestId } from "@xfilter/shared";
 import { runAiScanBatch } from "./aiScanner";
 import { syncPublicBlocklist } from "./blocklistSync";
 import type { RuntimeMessage } from "./messages";
@@ -85,6 +86,9 @@ async function submitVoteToWorker(params: {
   source: "human" | "ai";
   tag?: string;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  if (!isValidRestId(params.targetUserId)) {
+    return { ok: true, skipped: true };
+  }
   const state = await loadExtensionState();
   if (!state.auth?.token || !state.settings.workerBaseUrl) {
     return { ok: true, skipped: true };
